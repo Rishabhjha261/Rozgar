@@ -18,8 +18,12 @@ export default function JobDetail() {
   const navigate = useNavigate()
 
   const job = useJobsStore((s) => s.getJobById(jobId))
+  const fetchJobById = useJobsStore((s) => s.fetchJobById)
   const savedJobIds = useJobsStore((s) => s.savedJobIds)
   const toggleSaved = useJobsStore((s) => s.toggleSaved)
+
+  const [loadingJob, setLoadingJob] = useState(false)
+  const [jobLoadError, setJobLoadError] = useState('')
 
   const addReport = useReportsStore((s) => s.addReport)
 
@@ -36,11 +40,33 @@ export default function JobDetail() {
 
   const isSaved = job ? savedJobIds.includes(job.id) : false
 
-  const distanceLabel = useMemo(() => {
+  const distanceLabel = (() => {
     if (!job?.geo || !location) return ''
     const km = distanceKm(location, job.geo)
     return km == null ? '' : formatKm(km)
-  }, [job?.geo, location])
+  })()
+
+  useEffect(() => {
+    let cancelled = false
+    async function run() {
+      if (!jobId) return
+      if (job) return
+
+      setLoadingJob(true)
+      setJobLoadError('')
+
+      const fetched = await fetchJobById(jobId)
+      if (cancelled) return
+
+      if (!fetched) setJobLoadError('not_found')
+      setLoadingJob(false)
+    }
+
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [fetchJobById, job, jobId])
 
   useEffect(() => {
     let cancelled = false
@@ -62,7 +88,12 @@ export default function JobDetail() {
   if (!job) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-10">
-        <h1 className="text-2xl font-bold text-slate-900">Job not found</h1>
+        <h1 className="text-2xl font-bold text-slate-900">
+          {loadingJob ? 'Loading job…' : 'Job not found'}
+        </h1>
+        {jobLoadError ? (
+          <p className="mt-2 text-sm text-slate-600">{jobLoadError}</p>
+        ) : null}
         <button
           className="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800"
           onClick={() => navigate('/jobs')}
@@ -199,10 +230,14 @@ export default function JobDetail() {
                 <button
                   type="button"
                   className="flex-1 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white"
-                  onClick={() => {
-                    addReport({ jobId: job.id, reason, notes })
-                    setReported(true)
-                    setOpenReport(false)
+                  onClick={async () => {
+                    try {
+                      await addReport({ jobId: job.id, reason, notes })
+                      setReported(true)
+                      setOpenReport(false)
+                    } catch {
+                      // ignore for prototype UI
+                    }
                   }}
                 >
                   {t('common.submit')}

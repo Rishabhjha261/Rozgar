@@ -20,15 +20,19 @@ export default function Jobs() {
   const requestLocation = usePrefsStore((s) => s.requestLocation)
   const autoTranslateDynamic = usePrefsStore((s) => s.autoTranslateDynamic)
 
-  const seedJobs = useJobsStore((s) => s.seedJobs)
-  const postedJobs = useJobsStore((s) => s.postedJobs)
-  const hiddenJobIds = useJobsStore((s) => s.hiddenJobIds)
+  const jobs = useJobsStore((s) => s.jobs)
+  const status = useJobsStore((s) => s.status)
+  const error = useJobsStore((s) => s.error)
+  const fetchJobs = useJobsStore((s) => s.fetchJobs)
   const savedJobIds = useJobsStore((s) => s.savedJobIds)
 
+  useEffect(() => {
+    fetchJobs({ category: categoryKey || undefined, location })
+  }, [fetchJobs, categoryKey, location])
+
   const visibleJobs = useMemo(() => {
-    const hidden = new Set(hiddenJobIds)
-    return [...postedJobs, ...seedJobs].filter((j) => !hidden.has(j.id))
-  }, [hiddenJobIds, postedJobs, seedJobs])
+    return (jobs || []).filter((j) => !j.hidden)
+  }, [jobs])
 
   const [query, setQuery] = useState('')
   const [savedOnly, setSavedOnly] = useState(false)
@@ -189,7 +193,15 @@ export default function Jobs() {
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredJobs.length ? (
+        {status === 'loading' ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
+            Loading…
+          </div>
+        ) : status === 'error' ? (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            Failed to load jobs. {error?.message ? `(${error.message})` : ''}
+          </div>
+        ) : filteredJobs.length ? (
           filteredJobs.map(({ job, km }) => (
             <JobCard
               key={job.id}

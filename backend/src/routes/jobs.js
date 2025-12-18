@@ -53,7 +53,11 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   const job = await Job.findById(req.params.id).lean()
-  if (!job || job.hidden) return res.status(404).json({ error: 'not_found' })
+  if (!job) return res.status(404).json({ error: 'not_found' })
+
+  const role = getRole(req)
+  if (job.hidden && role !== 'admin') return res.status(404).json({ error: 'not_found' })
+
   res.json({ job })
 })
 

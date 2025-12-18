@@ -13,7 +13,7 @@ function toInt(v) {
 export default function EmployerPostJob() {
   const { t } = useT()
   const navigate = useNavigate()
-  const addPostedJob = useJobsStore((s) => s.addPostedJob)
+  const createJob = useJobsStore((s) => s.createJob)
 
   const location = usePrefsStore((s) => s.location)
   const locationStatus = usePrefsStore((s) => s.locationStatus)
@@ -44,7 +44,7 @@ export default function EmployerPostJob() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="text-2xl font-bold text-slate-900">Post a job (Employer)</h1>
-      <p className="mt-2 text-sm text-slate-600">Mocked posting flow — saved to localStorage.</p>
+      <p className="mt-2 text-sm text-slate-600">Create a job posting (stored in MongoDB via the backend).</p>
 
       <div className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         {error ? <div className="mb-4 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700">{error}</div> : null}
@@ -187,7 +187,7 @@ export default function EmployerPostJob() {
           <button
             type="button"
             className="flex-1 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-500"
-            onClick={() => {
+            onClick={async () => {
               setError('')
               if (!title.trim()) return setError('Please enter a job title.')
               if (!area.trim()) return setError('Please enter an area.')
@@ -197,24 +197,24 @@ export default function EmployerPostJob() {
               if (!phone.trim()) return setError('Please enter a phone number.')
               if (!geo) return setError('Please enable location or enter manual lat/lng.')
 
-              const job = {
-                id: globalThis.crypto?.randomUUID?.() || `job_${Date.now()}`,
-                category,
-                title: title.trim(),
-                area: area.trim(),
-                geo,
-                salaryMin: sMin,
-                salaryMax: sMax,
-                shift,
-                verified: false,
-                rating: null,
-                createdAt: Date.now(),
-                contact: { phone: phone.trim(), whatsapp: (whatsapp || phone).trim() },
-                postedBy: 'employer',
-              }
+              try {
+                await createJob({
+                  category,
+                  title: title.trim(),
+                  area: area.trim(),
+                  lat: geo.lat,
+                  lng: geo.lng,
+                  salaryMin: sMin,
+                  salaryMax: sMax,
+                  shift,
+                  phone: phone.trim(),
+                  whatsapp: (whatsapp || phone).trim(),
+                })
 
-              addPostedJob(job)
-              navigate('/employer/my-jobs')
+                navigate('/employer/my-jobs')
+              } catch (e) {
+                setError(e?.message || 'Failed to post job.')
+              }
             }}
           >
             Post job

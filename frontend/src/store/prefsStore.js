@@ -50,6 +50,13 @@ export const usePrefsStore = create((set, get) => {
         return next
       }),
 
+    setClientId: (clientId) =>
+      set((s) => {
+        const next = { ...s, clientId: clientId || newId() }
+        persist(next)
+        return next
+      }),
+
     setLanguage: (language) =>
       set((s) => {
         const next = { ...s, language: isSupportedLanguage(language) ? language : 'en' }

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createVoiceRecognizer, isVoiceSearchSupported } from '../utils/speech'
 
-export default function VoiceSearchButton({ language, onPartial, onFinal }) {
+export default function VoiceSearchButton({ language, onPartial, onFinal, onText }) {
   const supported = useMemo(() => isVoiceSearchSupported(), [])
   const sessionRef = useRef(null)
+
+  // Backwards-compat: some call sites pass `onText` instead of `onFinal`.
+  const handleFinal = onFinal || onText
 
   const [listening, setListening] = useState(false)
   const [error, setError] = useState('')
@@ -48,7 +51,7 @@ export default function VoiceSearchButton({ language, onPartial, onFinal }) {
             language,
             onPartial: (text) => onPartial?.(text),
             onFinal: (text) => {
-              onFinal?.(text)
+              handleFinal?.(text)
               setListening(false)
             },
             onError: () => {

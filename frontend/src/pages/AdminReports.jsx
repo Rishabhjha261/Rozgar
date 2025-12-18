@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useT } from '../i18n/useT'
 import { useJobsStore } from '../store/jobsStore'
@@ -17,12 +17,38 @@ export default function AdminReports() {
   const [tab, setTab] = useState('open')
 
   const reports = useReportsStore((s) => s.reports)
+  const reportsStatus = useReportsStore((s) => s.status)
+  const reportsError = useReportsStore((s) => s.error)
+  const fetchReports = useReportsStore((s) => s.fetchReports)
   const resolveReport = useReportsStore((s) => s.resolveReport)
 
   const getJobById = useJobsStore((s) => s.getJobById)
-  const hiddenJobIds = useJobsStore((s) => s.hiddenJobIds)
+  const fetchJobById = useJobsStore((s) => s.fetchJobById)
   const hideJob = useJobsStore((s) => s.hideJob)
   const unhideJob = useJobsStore((s) => s.unhideJob)
+
+  useEffect(() => {
+    fetchReports({ status: tab })
+  }, [fetchReports, tab])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function run() {
+      const ids = Array.from(new Set((reports || []).map((r) => r.jobId))).filter(Boolean)
+      const missing = ids.filter((id) => !getJobById(id))
+
+      for (const id of missing) {
+        if (cancelled) return
+        await fetchJobById(id)
+      }
+    }
+
+    run()
+    return () => {
+      cancelled = true
+    }
+  }, [fetchJobById, getJobById, reports])
 
   const filtered = useMemo(() => reports.filter((r) => r.status === tab), [reports, tab])
 
@@ -55,10 +81,16 @@ export default function AdminReports() {
       </div>
 
       <div className="mt-4 grid gap-3">
-        {filtered.length ? (
+        {reportsStatus === 'loading' ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-600">Loading…</div>
+        ) : reportsStatus === 'error' ? (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            Failed to load reports. {reportsError?.message ? `(${reportsError.message})` : ''}
+          </div>
+        ) : filtered.length ? (
           filtered.map((r) => {
             const job = getJobById(r.jobId)
-            const isHidden = hiddenJobIds.includes(r.jobId)
+            const isHidden = Boolean(job?.hidden)
 
             return (
               <div key={r.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
